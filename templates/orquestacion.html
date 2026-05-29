@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Casa de Software Agéntica — Panel de Orquestación</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <script>mermaid.initialize({startOnLoad: false, theme: 'dark', themeVariables: {primaryColor: '#059669', primaryTextColor: '#d1fae5', primaryBorderColor: '#34d399', lineColor: '#34d399', secondaryColor: '#1e293b', tertiaryColor: '#0f172a'}});</script>
+    <style>
+        @keyframes glow {
+            0%, 100% { box-shadow: 0 0 15px rgba(52, 211, 153, 0.3); }
+            50% { box-shadow: 0 0 30px rgba(52, 211, 153, 0.6); }
+        }
+        .animate-glow { animation: glow 3s ease-in-out infinite; }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen">
+    <div id="login-screen" class="max-w-md mx-auto pt-24 p-6">
+        <div class="bg-slate-800 rounded-lg p-8 border border-slate-700">
+            <h1 class="text-2xl font-bold text-emerald-400 mb-2">Casa de Software Agéntica</h1>
+            <p class="text-slate-400 mb-6 text-sm">Autenticación requerida para acceder al panel</p>
+            <div id="login-error" class="hidden bg-red-900/50 border border-red-600 text-red-200 text-sm rounded p-3 mb-4"></div>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm text-slate-400 mb-1">Usuario</label>
+                    <input id="login-user" type="text" class="w-full bg-slate-900 border border-slate-600 rounded p-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="admin" autocomplete="username">
+                </div>
+                <div>
+                    <label class="block text-sm text-slate-400 mb-1">Contraseña</label>
+                    <input id="login-pass" type="password" class="w-full bg-slate-900 border border-slate-600 rounded p-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="••••••" autocomplete="current-password">
+                </div>
+                <button onclick="login()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2 px-4 rounded transition">Ingresar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="main-screen" class="max-w-6xl mx-auto p-6 hidden">
+        <header class="mb-8 flex justify-between items-center">
+            <div>
+                <h1 class="text-3xl font-bold text-emerald-400">Casa de Software Agéntica</h1>
+                <p class="text-slate-400">Panel de Orquestación — Gerente General</p>
+            </div>
+            <button onclick="logout()" class="text-sm text-slate-400 hover:text-slate-300 border border-slate-600 rounded px-3 py-1">Salir</button>
+        </header>
+
+        <div class="flex flex-col lg:flex-row gap-6 mb-8">
+            <div class="lg:w-2/3">
+                <div id="panel-aprobacion" class="hidden bg-slate-800 rounded-xl p-8 border-2 border-emerald-400 shadow-lg shadow-emerald-500/20 animate-glow">
+                    <div class="flex items-center gap-4 mb-6">
+                        <div class="flex-shrink-0 w-12 h-12 rounded-full bg-emerald-500/20 flex items-center justify-center">
+                            <svg class="w-6 h-6 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        </div>
+                        <div>
+                            <h2 class="text-2xl font-bold text-emerald-300">Entregable Pendiente de Validación</h2>
+                            <p id="etapa-progreso" class="text-slate-400 text-sm mt-1"></p>
+                            <div id="barra-progreso" class="mt-2 hidden">
+                                <div class="bg-slate-700 rounded-full h-2 overflow-hidden">
+                                    <div id="barra-progreso-fill" class="bg-emerald-500 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="ml-auto flex items-center gap-2">
+                            <span id="etapa-actual" class="text-sm font-bold uppercase tracking-wider text-emerald-400 bg-emerald-500/10 px-3 py-1.5 rounded-lg border border-emerald-500/30"></span>
+                        </div>
+                    </div>
+                    <div id="contenido-entregable" class="bg-slate-950 border border-slate-700 rounded-lg p-6 font-mono text-sm text-slate-300 max-h-96 overflow-y-auto mb-6 whitespace-pre-wrap leading-relaxed"></div>
+                    <div id="panel-error" class="hidden bg-red-900/50 border border-red-600 rounded-lg p-4 text-red-200 text-sm mb-6">
+                        <div class="flex items-start gap-3">
+                            <span class="text-red-400 font-bold text-lg">!</span>
+                            <div class="flex-1"><span id="error-text"></span></div>
+                            <button onclick="cerrarError()" class="text-red-400 hover:text-red-300 font-bold text-lg">&times;</button>
+                        </div>
+                    </div>
+                    <div class="mb-6">
+                        <label class="block text-sm text-slate-400 mb-2 font-medium">Feedback</label>
+                        <textarea id="feedback" rows="3" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-3 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 placeholder-slate-600" placeholder="Escribí correcciones o comentarios..." oninput="toggleButtons()"></textarea>
+                        <p class="text-xs text-slate-500 mt-1">Si escribís correcciones, el botón cambia a "Corregir" y el agente rehará la etapa.</p>
+                    </div>
+                    <div class="flex gap-4">
+                        <button id="btn-aprobar" onclick="manejarDecision()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3 px-6 rounded-lg transition text-base shadow-md">Aprobar y Continuar</button>
+                        <button id="btn-rechazar" onclick="rechazar()" class="flex-1 bg-red-600 hover:bg-red-500 text-white font-semibold py-3 px-6 rounded-lg transition text-base shadow-md">Rechazar y Rehacer</button>
+                    </div>
+                </div>
+                <div id="panel-aprobacion-placeholder" class="bg-slate-800/30 rounded-xl p-8 border-2 border-dashed border-slate-700 flex flex-col items-center justify-center min-h-[400px]">
+                    <svg class="w-16 h-16 text-slate-600 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                    <p class="text-slate-500 text-lg font-medium">Sin entregable activo</p>
+                    <p class="text-slate-600 text-sm mt-1">Iniciá un ciclo SDLC desde el panel de control</p>
+                </div>
+            </div>
+
+            <div class="lg:w-1/3 space-y-6">
+                <div class="bg-slate-800 rounded-lg p-4 border border-slate-700">
+                    <h2 class="text-lg font-semibold mb-4 text-emerald-300">Control de Flujo</h2>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-sm text-slate-400 mb-1">Requerimiento</label>
+                            <textarea id="requerimiento" rows="4" class="w-full bg-slate-900 border border-slate-600 rounded p-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500" placeholder="Describe el feature a construir..."></textarea>
+                        </div>
+                        <button onclick="iniciarFlujo()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2 px-4 rounded transition">
+                            Iniciar Ciclo SDLC
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-slate-800 rounded-lg p-4 border border-slate-700">
+                    <h2 class="text-lg font-semibold mb-4 text-emerald-300">Estado de Agentes</h2>
+                    <ul id="estado-agentes" class="space-y-2 text-sm">
+                        <li class="flex items-center gap-2" data-etapa="descubrimiento"><span class="w-2 h-2 rounded-full bg-slate-600"></span>Analista</li>
+                        <li class="flex items-center gap-2" data-etapa="requerimientos"><span class="w-2 h-2 rounded-full bg-slate-600"></span>Product Owner</li>
+                        <li class="flex items-center gap-2" data-etapa="arquitectura"><span class="w-2 h-2 rounded-full bg-slate-600"></span>Arquitecto</li>
+                        <li class="flex items-center gap-2" data-etapa="diseno_ux"><span class="w-2 h-2 rounded-full bg-slate-600"></span>Diseñador UX/UI</li>
+                        <li class="flex items-center gap-2" data-etapa="desarrollo"><span class="w-2 h-2 rounded-full bg-slate-600"></span>Desarrollador</li>
+                        <li class="flex items-center gap-2" data-etapa="bases_datos"><span class="w-2 h-2 rounded-full bg-slate-600"></span>Bases de Datos</li>
+                        <li class="flex items-center gap-2" data-etapa="pruebas"><span class="w-2 h-2 rounded-full bg-slate-600"></span>Pruebas (QA)</li>
+                        <li class="flex items-center gap-2" data-etapa="seguridad"><span class="w-2 h-2 rounded-full bg-slate-600"></span>Seguridad</li>
+                        <li class="flex items-center gap-2" data-etapa="devops"><span class="w-2 h-2 rounded-full bg-slate-600"></span>DevOps</li>
+                        <li class="flex items-center gap-2" data-etapa="documentacion_auditoria"><span class="w-2 h-2 rounded-full bg-slate-600"></span>Docs y Auditoría</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="mb-8">
+            <div class="bg-slate-800 rounded-lg p-4 border border-slate-700 w-full">
+                <h2 class="text-lg font-semibold mb-4 text-emerald-300">Consola en Vivo</h2>
+                <div id="consola" class="bg-black rounded p-4 h-80 overflow-y-auto font-mono text-sm text-green-400 space-y-1">
+                    <div class="text-slate-500">Esperando conexión WebSocket...</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-slate-800 rounded-lg p-4 border border-slate-700">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-lg font-semibold text-emerald-300">Aplicaciones Generadas</h2>
+                <span class="text-sm text-slate-500" id="contador-generaciones"></span>
+            </div>
+            <div id="lista-generaciones" class="space-y-3 max-h-96 overflow-y-auto">
+                <p class="text-slate-500 text-sm">Cargando...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const loginScreen = document.getElementById('login-screen');
+        const mainScreen = document.getElementById('main-screen');
+        const loginError = document.getElementById('login-error');
+        const consola = document.getElementById('consola');
+        const panelAprobacion = document.getElementById('panel-aprobacion');
+        const panelPlaceholder = document.getElementById('panel-aprobacion-placeholder');
+        const listaGeneraciones = document.getElementById('lista-generaciones');
+        const etapaActual = document.getElementById('etapa-actual');
+        const etapaProgreso = document.getElementById('etapa-progreso');
+        const contenidoEntregable = document.getElementById('contenido-entregable');
+        const feedback = document.getElementById('feedback');
+        const btnAprobar = document.getElementById('btn-aprobar');
+        const btnRechazar = document.getElementById('btn-rechazar');
+        const barraProgreso = document.getElementById('barra-progreso');
+        const barraProgresoFill = document.getElementById('barra-progreso-fill');
+
+        const panelError = document.getElementById('panel-error');
+        const errorText = document.getElementById('error-text');
+
+        let token = sessionStorage.getItem('token') || '';
+        let yaCompletado = false;
+
+        function cerrarError() {
+            panelError.classList.add('hidden');
+        }
+
+        function toggleButtons() {
+            const fb = feedback.value.trim();
+            if (fb) {
+                btnAprobar.textContent = 'Corregir';
+                btnAprobar.className = 'flex-1 bg-orange-600 hover:bg-orange-500 text-white font-semibold py-3 px-6 rounded-lg transition text-base shadow-md';
+                btnAprobar.onclick = corregir;
+                btnRechazar.classList.add('hidden');
+            } else {
+                btnAprobar.textContent = 'Aprobar y Continuar';
+                btnAprobar.className = 'flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3 px-6 rounded-lg transition text-base shadow-md';
+                btnAprobar.onclick = aprobar;
+                btnRechazar.classList.remove('hidden');
+            }
+        }
+
+        function manejarDecision() {
+            const fb = feedback.value.trim();
+            if (fb) {
+                corregir();
+            } else {
+                aprobar();
+            }
+        }
+
+        if (token) mostrarPanel();
+
+        function authHeaders() {
+            return token ? { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token } : { 'Content-Type': 'application/json' };
+        }
+
+        async function login() {
+            const user = document.getElementById('login-user').value.trim();
+            const pass = document.getElementById('login-pass').value.trim();
+            if (!user || !pass) { loginError.textContent = 'Ingresa usuario y contraseña.'; loginError.classList.remove('hidden'); return; }
+            try {
+                const resp = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: user, password: pass }) });
+                const data = await resp.json();
+                if (!resp.ok) { loginError.textContent = data.detail || 'Credenciales inválidas.'; loginError.classList.remove('hidden'); return; }
+                token = data.access_token;
+                sessionStorage.setItem('token', token);
+                loginError.classList.add('hidden');
+                mostrarPanel();
+            } catch (e) { loginError.textContent = 'Error de conexión.'; loginError.classList.remove('hidden'); }
+        }
+
+        function mostrarPanel() {
+            loginScreen.classList.add('hidden');
+            mainScreen.classList.remove('hidden');
+            pollEstado();
+            cargarGeneraciones();
+        }
+
+        async function cargarGeneraciones() {
+            try {
+                const resp = await fetch('/api/generaciones/');
+                const text = await resp.text();
+                let data;
+                try { data = JSON.parse(text); } catch (_) {
+                    listaGeneraciones.innerHTML = '<p class="text-red-400 text-sm">Error del servidor. ¿Reiniciate Docker?<br><span class="text-slate-600 text-xs">' + escaparHTML(text.substring(0, 200)) + '</span></p>';
+                    return;
+                }
+                if (!Array.isArray(data)) {
+                    listaGeneraciones.innerHTML = '<p class="text-slate-500 text-sm">Error al cargar. ¿Reiniciaste el servidor?</p>';
+                    return;
+                }
+                document.getElementById('contador-generaciones').textContent = data.length + ' apps';
+                if (data.length === 0) {
+                    listaGeneraciones.innerHTML = '<p class="text-slate-500 text-sm">Ninguna app generada aún. Completá un ciclo SDLC para ver resultados aquí.</p>';
+                    return;
+                }
+                listaGeneraciones.innerHTML = data.map(g => {
+                    const fecha = g.creado_en ? new Date(g.creado_en).toLocaleString() : '';
+                    return (
+                        '<div class="bg-slate-900 rounded-lg p-3 border border-slate-700 hover:border-emerald-500/30 transition cursor-pointer" onclick="window.location.href=\'/generacion/' + g.id + '\'">' +
+                        '<div class="flex justify-between items-start">' +
+                        '<p class="text-sm text-slate-200 font-medium truncate flex-1 mr-2">' + escaparHTML(g.requerimiento) + '</p>' +
+                        '<span class="text-xs text-slate-500 whitespace-nowrap">' + g.etapas_completadas + ' etapas</span>' +
+                        '</div>' +
+                        '<p class="text-xs text-slate-500 mt-1">' + fecha + '</p>' +
+                        '</div>'
+                    );
+                }).join('');
+             } catch (e) { logError(e); }
+        }
+
+        function escaparHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        async function verGeneracion(id) {
+            try {
+                const resp = await fetch('/api/generaciones/' + id);
+                if (!resp.ok) {
+                    log('Error al cargar generación #' + id + ': ' + resp.status, 'error');
+                    return;
+                }
+                const data = await resp.json();
+                panelAprobacion.classList.remove('hidden');
+                panelPlaceholder.classList.add('hidden');
+                panelError.classList.add('hidden');
+                etapaActual.textContent = 'GENERACIÓN #' + id;
+                etapaProgreso.textContent = (data.creado_en ? new Date(data.creado_en).toLocaleString() : '') + ' — ' + data.etapas_completadas + ' etapas';
+
+                let html = '<div class="text-slate-400 mb-4 text-sm">Requerimiento: ' + escaparHTML(data.requerimiento || '') + '</div>';
+
+                const kpis = data.kpis || [];
+                const ruta = data.ruta_accion || [];
+
+                if (kpis.length > 0) {
+                    html += '<details class="mb-2 bg-slate-900 rounded-lg border border-emerald-600/30" open>';
+                    html += '<summary class="p-3 cursor-pointer text-emerald-300 font-medium text-sm hover:bg-slate-800 rounded-lg">KPIs del Proyecto</summary>';
+                    html += '<div class="px-3 pb-3"><div class="grid grid-cols-1 gap-2">';
+                    kpis.forEach(k => {
+                        html += '<div class="bg-slate-950 rounded p-2 border border-slate-800">';
+                        html += '<span class="text-emerald-400 text-xs font-bold">' + escaparHTML(k.nombre || '') + '</span>';
+                        html += '<span class="text-slate-400 text-xs ml-2">' + escaparHTML(k.meta || '') + ' ' + escaparHTML(k.unidad || '') + '</span>';
+                        html += '<span class="text-slate-600 text-xs ml-2">c/' + escaparHTML(k.frecuencia || '') + '</span>';
+                        html += '<p class="text-slate-500 text-xs mt-1">' + escaparHTML(k.descripcion || '') + '</p>';
+                        html += '</div>';
+                    });
+                    html += '</div></div></details>';
+                }
+
+                if (ruta.length > 0) {
+                    const mermaidCode = generarDiagramaRuta(ruta);
+                    html += '<details class="mb-2 bg-slate-900 rounded-lg border border-emerald-600/30">';
+                    html += '<summary class="p-3 cursor-pointer text-emerald-300 font-medium text-sm hover:bg-slate-800 rounded-lg">Ruta Crítica (Diagrama)</summary>';
+                    html += '<div class="px-3 pb-3 overflow-x-auto"><div class="mermaid bg-slate-950 rounded p-4 text-xs" id="mermaid-diagram">' + mermaidCode + '</div></div>';
+                    html += '</details>';
+
+                    html += '<details class="mb-2 bg-slate-900 rounded-lg border border-emerald-600/30">';
+                    html += '<summary class="p-3 cursor-pointer text-emerald-300 font-medium text-sm hover:bg-slate-800 rounded-lg">Ruta de Acción (Detalle)</summary>';
+                    html += '<div class="px-3 pb-3 space-y-3">';
+                    ruta.forEach(f => {
+                        const hitos = Array.isArray(f.hitos) ? f.hitos.join(', ') : (f.hitos || '');
+                        const entregables_fase = Array.isArray(f.entregables) ? f.entregables.join(', ') : (f.entregables || '');
+                        html += '<div class="bg-slate-950 rounded p-2 border border-slate-800">';
+                        html += '<span class="text-emerald-400 text-xs font-bold">' + escaparHTML(f.fase || '') + '</span>';
+                        html += '<span class="text-slate-500 text-xs ml-2">' + escaparHTML(f.duracion_estimada || '') + '</span>';
+                        html += '<p class="text-slate-500 text-xs mt-1">' + escaparHTML(f.descripcion || '') + '</p>';
+                        if (hitos) html += '<p class="text-slate-600 text-xs mt-1">Hitos: ' + escaparHTML(hitos) + '</p>';
+                        if (entregables_fase) html += '<p class="text-slate-600 text-xs">Entregables: ' + escaparHTML(entregables_fase) + '</p>';
+                        html += '</div>';
+                    });
+                    html += '</div></details>';
+                }
+
+                html += '<details class="mb-2 bg-slate-900 rounded-lg border border-slate-700">';
+                html += '<summary class="p-3 cursor-pointer text-emerald-400 font-medium text-sm hover:bg-slate-800 rounded-lg">Entregables (' + (data.etapas_completadas || 0) + ' etapas)</summary>';
+                html += '<div class="px-3 pb-3">';
+                const entregables = data.entregables || [];
+                entregables.forEach((e, i) => {
+                    const nombreEtapa = (e.etapa || '').replace(/_/g, ' ');
+                    const contenido = (e.contenido || '').substring(0, 3000);
+                    html += '<details class="mb-2 bg-slate-950 rounded-lg border border-slate-800"><summary class="p-2 cursor-pointer text-slate-400 text-xs hover:bg-slate-900">' + (i + 1) + '. ' + nombreEtapa + '</summary>';
+                    html += '<div class="px-2 pb-2 font-mono text-xs text-slate-300 whitespace-pre-wrap">' + escaparHTML(contenido) + (e.contenido && e.contenido.length > 3000 ? '\n\n[...truncado]' : '') + '</div></details>';
+                });
+                html += '</div></details>';
+
+                contenidoEntregable.innerHTML = html;
+
+                if (ruta.length > 0) {
+                    setTimeout(async () => { try { await mermaid.run({querySelector: '#mermaid-diagram'}); } catch (_) {} }, 100);
+                }
+
+                barraProgreso.classList.add('hidden');
+                document.getElementById('btn-aprobar').textContent = 'Exportar';
+                document.getElementById('btn-aprobar').onclick = () => exportarMarkdown(data);
+                document.getElementById('btn-aprobar').className = 'flex-1 bg-blue-600 hover:bg-blue-500 text-white font-semibold py-3 px-6 rounded-lg transition text-base shadow-md';
+                btnRechazar.classList.remove('hidden');
+                btnRechazar.textContent = 'Cerrar';
+                btnRechazar.className = 'flex-1 bg-slate-600 hover:bg-slate-500 text-white font-semibold py-3 px-6 rounded-lg transition text-base shadow-md';
+                btnRechazar.onclick = () => {
+                    panelAprobacion.classList.add('hidden');
+                    panelPlaceholder.classList.remove('hidden');
+                    contenidoEntregable.textContent = '';
+                    resetearBotones();
+                };
+            } catch (e) { logError(e); }
+        }
+
+        function generarDiagramaRuta(ruta) {
+            let gantt = 'gantt\n    title Ruta Crítica del Proyecto\n    dateFormat  YYYY-MM-DD\n    axisFormat  %e %b\n';
+            ruta.forEach((f, i) => {
+                const nombre = (f.fase || 'Fase ' + (i + 1)).replace(/[^a-zA-Z0-9áéíóúüñÁÉÍÓÚÜÑ ]/g, '');
+                const duracion = f.duracion_estimada || '2 semanas';
+                const dias = duracion.match(/(\d+)/);
+                const dur = dias ? parseInt(dias[1]) * 7 : 14;
+                const inicio = new Date(2026, 0, 1 + i * dur);
+                const fin = new Date(2026, 0, 1 + i * dur + dur);
+                const fi = inicio.toISOString().split('T')[0];
+                const ff = fin.toISOString().split('T')[0];
+                gantt += '    section ' + nombre + '\n';
+                gantt += '    ' + nombre + ' :' + i + ', ' + fi + ', ' + dur + 'd\n';
+            });
+            return gantt;
+        }
+
+        function exportarMarkdown(data) {
+            let md = '# ' + (data.requerimiento || 'Proyecto') + '\n\n';
+            md += '**Generado:** ' + (data.creado_en ? new Date(data.creado_en).toLocaleString() : '') + '\n';
+            md += '**Etapas:** ' + (data.etapas_completadas || 0) + '\n\n';
+
+            const kpis = data.kpis || [];
+            if (kpis.length > 0) {
+                md += '## KPIs\n\n';
+                kpis.forEach(k => {
+                    md += '- **' + (k.nombre || '') + '**: ' + (k.descripcion || '') + ' (Meta: ' + (k.meta || '') + ' ' + (k.unidad || '') + ', ' + (k.frecuencia || '') + ')\n';
+                });
+                md += '\n';
+            }
+
+            const ruta = data.ruta_accion || [];
+            if (ruta.length > 0) {
+                md += '## Ruta de Acción\n\n';
+                ruta.forEach(f => {
+                    md += '### ' + (f.fase || '') + ' (' + (f.duracion_estimada || '') + ')\n\n';
+                    md += (f.descripcion || '') + '\n\n';
+                    if (f.hitos && f.hitos.length) md += '**Hitos:** ' + (Array.isArray(f.hitos) ? f.hitos.join(', ') : f.hitos) + '\n\n';
+                    if (f.entregables && f.entregables.length) md += '**Entregables:** ' + (Array.isArray(f.entregables) ? f.entregables.join(', ') : f.entregables) + '\n\n';
+                });
+            }
+
+            md += '## Entregables\n\n';
+            (data.entregables || []).forEach((e, i) => {
+                md += '### ' + (i + 1) + '. ' + ((e.etapa || '').replace(/_/g, ' ')) + '\n\n';
+                md += '```\n' + ((e.contenido || '').substring(0, 5000)) + '\n```\n\n';
+            });
+
+            const blob = new Blob([md], {type: 'text/markdown'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'generacion_' + data.id + '.md';
+            a.click();
+            URL.revokeObjectURL(url);
+            log('Documento exportado como generacion_' + data.id + '.md', 'info');
+        }
+
+        function logout() {
+            token = '';
+            sessionStorage.removeItem('token');
+            mainScreen.classList.add('hidden');
+            loginScreen.classList.remove('hidden');
+        }
+
+        const protocolo = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        let intentosReconexion = 0;
+        const maxIntentos = 10;
+
+        function conectarWebSocket() {
+            const ws = new WebSocket(`${protocolo}//${window.location.host}/ws/orquestacion`);
+            const intervaloPing = setInterval(() => {
+                if (ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({ tipo: 'ping' }));
+                }
+            }, 25000);
+
+            ws.onopen = () => {
+                log('WebSocket conectado.');
+                intentosReconexion = 0;
+                ws.send(JSON.stringify({ tipo: 'handshake', rol: 'gerente' }));
+                pollEstado();
+            };
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                if (data.tipo === 'ping') return;
+                if (data.tipo === 'eco') {
+                    log(`Eco: ${JSON.stringify(data.payload)}`);
+                } else if (data.tipo === 'estado') {
+                    aplicarEstado(data.data);
+                } else {
+                    log(JSON.stringify(data));
+                }
+            };
+
+            ws.onclose = () => {
+                clearInterval(intervaloPing);
+                log('WebSocket cerrado. Reconectando...', 'warn');
+                if (intentosReconexion < maxIntentos) {
+                    const espera = Math.min(30000, 1000 * Math.pow(2, intentosReconexion));
+                    intentosReconexion++;
+                    setTimeout(conectarWebSocket, espera);
+                } else {
+                    log('Máximo de intentos de reconexión alcanzado.', 'error');
+                }
+            };
+
+            ws.onerror = () => {
+                log('Error en WebSocket.', 'error');
+            };
+
+            return ws;
+        }
+
+        const ws = conectarWebSocket();
+
+        function logError(e) {
+            const msg = e && typeof e === 'object' ? (e.message || JSON.stringify(e)) : String(e);
+            log('Error: ' + msg, 'error');
+        }
+
+        function log(mensaje, tipo = 'info') {
+            const div = document.createElement('div');
+            const hora = new Date().toLocaleTimeString();
+            let color = 'text-green-400';
+            if (tipo === 'error') color = 'text-red-400';
+            if (tipo === 'warn') color = 'text-yellow-400';
+            if (tipo === 'info') color = 'text-blue-400';
+            div.className = `${color}`;
+            div.textContent = `[${hora}] ${mensaje}`;
+            consola.appendChild(div);
+            consola.scrollTop = consola.scrollHeight;
+        }
+
+        function actualizarEstadoAgentes(etapaActiva, activo) {
+            document.querySelectorAll('#estado-agentes li').forEach(li => {
+                const span = li.querySelector('span');
+                const etapa = li.dataset.etapa;
+                if (!activo) {
+                    span.className = 'w-2 h-2 rounded-full bg-slate-600';
+                } else if (etapa === etapaActiva) {
+                    span.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+                } else {
+                    span.className = 'w-2 h-2 rounded-full bg-slate-600';
+                }
+            });
+        }
+
+        const ETAPAS = ['descubrimiento','requerimientos','arquitectura','diseno_ux','desarrollo','bases_datos','pruebas','seguridad','devops','documentacion_auditoria'];
+
+        function aplicarEstado(estado) {
+            if (estado.activo && estado.entregable_actual) {
+                const idx = ETAPAS.indexOf(estado.entregable_actual.etapa);
+                if (idx >= 0) {
+                    etapaProgreso.textContent = 'Etapa ' + (idx + 1) + ' de ' + ETAPAS.length;
+                    barraProgreso.classList.remove('hidden');
+                    barraProgresoFill.style.width = ((idx + 1) / ETAPAS.length * 100) + '%';
+                }
+                panelAprobacion.classList.remove('hidden');
+                panelPlaceholder.classList.add('hidden');
+                panelError.classList.add('hidden');
+                etapaActual.textContent = estado.entregable_actual.etapa.replace(/_/g, ' ');
+                contenidoEntregable.textContent = estado.entregable_actual.contenido;
+                actualizarEstadoAgentes(estado.entregable_actual.etapa, true);
+                log('Nuevo entregable: ' + estado.entregable_actual.etapa.replace(/_/g, ' '), 'info');
+            } else if (estado.activo && !estado.entregable_actual) {
+                panelAprobacion.classList.add('hidden');
+                panelPlaceholder.classList.remove('hidden');
+                actualizarEstadoAgentes(null, true);
+            } else if (estado.error) {
+                panelAprobacion.classList.remove('hidden');
+                panelPlaceholder.classList.add('hidden');
+                panelError.classList.remove('hidden');
+                errorText.textContent = estado.error;
+                etapaActual.textContent = 'ERROR';
+                contenidoEntregable.textContent = 'El flujo falló. Corregí el problema y volvé a iniciar.';
+            } else if (estado.status === 'completado' && !yaCompletado) {
+                yaCompletado = true;
+                panelAprobacion.classList.add('hidden');
+                panelPlaceholder.classList.remove('hidden');
+                barraProgreso.classList.add('hidden');
+                actualizarEstadoAgentes(null, false);
+                log('Ciclo SDLC completado — 10/10 etapas', 'info');
+                cargarGeneraciones();
+            } else if (estado.status === 'completado') {
+                // ya notificado, no repetir
+            } else {
+                panelAprobacion.classList.add('hidden');
+                panelPlaceholder.classList.remove('hidden');
+                actualizarEstadoAgentes(null, estado.activo);
+            }
+        }
+
+        async function pollEstado() {
+            try {
+                const resp = await fetch('/api/orquestacion/estado');
+                const estado = await resp.json();
+                aplicarEstado(estado);
+            } catch (e) {
+                logError(e);
+            }
+        }
+
+        setInterval(pollEstado, 2000);
+
+        async function iniciarFlujo() {
+            const req = document.getElementById('requerimiento').value.trim();
+            if (!req) { log('Ingresa un requerimiento.', 'warn'); return; }
+            yaCompletado = false;
+            log(`Iniciando flujo SDLC...`);
+            try {
+                const resp = await fetch('/api/orquestar', {
+                    method: 'POST', headers: authHeaders(),
+                    body: JSON.stringify({ requerimiento: req })
+                });
+                if (resp.status === 401) { logout(); return; }
+                const data = await resp.json();
+                log(`Respuesta: ${JSON.stringify(data)}`);
+            } catch (err) { logError(err); }
+        }
+
+        function resetearBotones() {
+            feedback.value = '';
+            toggleButtons();
+        }
+
+        async function corregir() {
+            const fb = feedback.value.trim();
+            log('Enviando correcciones para rehacer etapa...', 'info');
+            try {
+                const resp = await fetch('/api/rechazar', {
+                    method: 'POST', headers: authHeaders(),
+                    body: JSON.stringify({ feedback: fb })
+                });
+                if (resp.status === 401) { logout(); return; }
+                const data = await resp.json();
+                if (!resp.ok) { log('Error: ' + JSON.stringify(data.detail || 'desconocido'), 'error'); return; }
+                log('Correcciones enviadas. El agente rehará la etapa.', 'warn');
+                resetearBotones();
+                panelAprobacion.classList.add('hidden');
+                pollEstado();
+            } catch (err) { logError(err); }
+        }
+
+        async function aprobar() {
+            const fb = feedback.value.trim();
+            log('Enviando aprobación...', 'info');
+            try {
+                const resp = await fetch('/api/aprobar', {
+                    method: 'POST', headers: authHeaders(),
+                    body: JSON.stringify({ feedback: fb || null })
+                });
+                if (resp.status === 401) { logout(); return; }
+                const data = await resp.json();
+                if (!resp.ok) { log('Error: ' + JSON.stringify(data.detail || 'desconocido'), 'error'); return; }
+                log('Aprobado. Siguiente etapa: ' + (data.siguiente_etapa || 'completado'), 'info');
+                resetearBotones();
+                panelAprobacion.classList.add('hidden');
+                pollEstado();
+            } catch (err) { logError(err); }
+        }
+
+        async function rechazar() {
+            const fb = feedback.value.trim();
+            if (!fb) { log('Feedback obligatorio para rechazar.', 'warn'); return; }
+            log('Enviando rechazo...', 'info');
+            try {
+                const resp = await fetch('/api/rechazar', {
+                    method: 'POST', headers: authHeaders(),
+                    body: JSON.stringify({ feedback: fb })
+                });
+                if (resp.status === 401) { logout(); return; }
+                const data = await resp.json();
+                if (!resp.ok) { log('Error: ' + JSON.stringify(data.detail || 'desconocido'), 'error'); return; }
+                log('Rechazado. El agente rehará la etapa.', 'warn');
+                resetearBotones();
+                panelAprobacion.classList.add('hidden');
+                pollEstado();
+            } catch (err) { logError(err); }
+        }
+    </script>
+</body>
+</html>

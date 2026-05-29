@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Proyecto — Casa de Software Agéntica</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideIn { from { transform: translateX(-20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes pulseGlow { 0%,100% { box-shadow: 0 0 10px rgba(52,211,153,0.2); } 50% { box-shadow: 0 0 25px rgba(52,211,153,0.5); } }
+        @keyframes progress { from { width: 0; } }
+        .animate-fade-in { animation: fadeIn 0.5s ease-out; }
+        .animate-fade-up { animation: fadeInUp 0.6s ease-out; }
+        .animate-slide { animation: slideIn 0.4s ease-out; }
+        .animate-pulse-glow { animation: pulseGlow 3s ease-in-out infinite; }
+        .animate-progress { animation: progress 1.5s ease-out; }
+        .stagger-1 { animation-delay: 0.1s; }
+        .stagger-2 { animation-delay: 0.2s; }
+        .stagger-3 { animation-delay: 0.3s; }
+        .stagger-4 { animation-delay: 0.4s; }
+        .stagger-5 { animation-delay: 0.5s; }
+        details summary { list-style: none; }
+        details summary::-webkit-details-marker { display: none; }
+        details summary::before { content: '▸ '; color: #34d399; font-size: 0.75rem; transition: transform 0.2s; display: inline-block; }
+        details[open] summary::before { content: '▾ '; }
+        
+        #gantt-chart { display: grid; gap: 6px; }
+        .gantt-wrap{position:relative;padding-left:0;overflow-x:auto}
+        .gantt-grid{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;z-index:0}
+        .gantt-grid-line{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.06)}
+        .gantt-row{display:flex;align-items:center;height:36px;margin-bottom:4px;position:relative;z-index:1;padding-left:170px}
+        .gantt-label{width:160px;font-size:.7rem;color:#94a3b8;text-align:right;padding-right:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0;margin-left:-170px}
+        .gantt-track{flex:1;height:28px;background:#1e293b;border-radius:6px;position:relative;overflow:visible;min-width:200px}
+        .gantt-bar{position:absolute;top:0;height:100%;border-radius:6px;display:flex;align-items:center;padding:0 10px;font-size:.65rem;font-weight:700;color:#fff;white-space:nowrap;animation:barEnter 1s ease-out;min-width:40px}
+        .gantt-scale-row{display:flex;align-items:center;height:28px;margin-bottom:8px;padding-left:170px}
+        .gantt-scale-label{width:160px;flex-shrink:0;padding-right:12px;text-align:right;margin-left:-170px}
+        .gantt-scale{flex:1;display:flex;justify-content:space-between;font-size:.6rem;color:#64748b;position:relative;padding:0 1px}
+        
+        .tl-track{position:relative;padding:0 0 0 48px}
+        .tl-track::before{content:'';position:absolute;left:18px;top:8px;bottom:8px;width:3px;background:linear-gradient(to bottom,#34d399,#3b82f6,#a78bfa,#f472b6,#f59e0b);border-radius:2px}
+        .tl-node{position:relative;margin-bottom:28px;padding-left:0}
+        .tl-node::before{content:attr(data-num);position:absolute;left:-39px;top:4px;width:24px;height:24px;border-radius:50%%;font-size:.65rem;font-weight:700;display:flex;align-items:center;justify-content:center;color:#fff;border:3px solid #0f172a;z-index:2}
+        .tl-node:nth-child(5n+1)::before{background:#059669}
+        .tl-node:nth-child(5n+2)::before{background:#2563eb}
+        .tl-node:nth-child(5n+3)::before{background:#7c3aed}
+        .tl-node:nth-child(5n+4)::before{background:#db2777}
+        .tl-node:nth-child(5n+5)::before{background:#d97706}
+        .tl-card{background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:18px;transition:border-color .2s}
+        .tl-card:hover{border-color:rgba(52,211,153,.2)}
+    
+        .wbs-tree { padding-left: 0; }
+        .wbs-node { margin-bottom: 2px; }
+        .wbs-node summary { cursor: pointer; padding: 8px 12px; background: #0f172a; border: 1px solid #1e293b; border-radius: 8px; font-size: .8rem; color: #e2e8f0; display: flex; align-items: center; gap: 8px; transition: border-color .2s; }
+        .wbs-node summary:hover { border-color: #34d39933; }
+        .wbs-node summary::before { content: none; }
+        .wbs-node summary .wbs-dot { width: 8px; height: 8px; border-radius: 50%%; flex-shrink: 0; }
+        .wbs-children { padding-left: 24px; margin-top: 2px; }
+        .req-card { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 16px; transition: border-color .2s; }
+        .req-card:hover { border-color: #34d39933; }
+        .req-badge { font-size: .6rem; font-weight: 700; padding: 2px 8px; border-radius: 20px; }
+        .dict-table { width: 100%%; border-collapse: collapse; }
+        .dict-table th { text-align: left; font-size: .7rem; color: #64748b; text-transform: uppercase; letter-spacing: .05em; padding: 10px 16px; border-bottom: 1px solid #1e293b; }
+        .dict-table td { font-size: .8rem; padding: 10px 16px; border-bottom: 1px solid #0f172a; }
+        .dict-table tr:hover td { background: #0f172a; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+    <div id="app" class="max-w-7xl mx-auto p-6">
+        <div id="loading" class="flex flex-col items-center justify-center min-h-screen">
+            <div class="w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-4"></div>
+            <p class="text-slate-400 text-sm">Cargando proyecto...</p>
+        </div>
+        <div id="content" class="hidden"></div>
+    </div>
+
+    <script>
+        const id = window.location.pathname.split('/').pop();
+        if (!id || isNaN(id)) { document.getElementById('loading').innerHTML = '<p class="text-red-400">ID de proyecto inválido</p>'; throw new Error('Invalid ID'); }
+
+        fetch('/api/generaciones/' + id)
+            .then(r => { if (!r.ok) throw new Error('Proyecto no encontrado'); return r.json(); })
+            .then(data => render(data))
+            .catch(e => { document.getElementById('loading').innerHTML = '<p class="text-red-400">Error: ' + e.message + '</p>'; });
+
+        function e(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+
+        function render(data) {
+            document.getElementById('loading').classList.add('hidden');
+            const content = document.getElementById('content');
+            content.classList.remove('hidden');
+
+            const kpis = data.kpis || [];
+            const ruta = data.ruta_accion || [];
+            const entregables = data.entregables || [];
+            const fecha = data.creado_en ? new Date(data.creado_en).toLocaleString('es-ES', {day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
+            const totalEtapas = data.etapas_completadas || 0;
+            const porcentaje = totalEtapas >= 10 ? 100 : Math.round(totalEtapas / 10 * 100);
+
+            let html = '';
+
+            html += '<div class="animate-fade-up mb-10">';
+            html += '<a href="/" class="text-slate-500 hover:text-emerald-400 text-sm transition inline-flex items-center gap-1 mb-4">&larr; Volver al panel</a>';
+            html += '<div class="bg-slate-900 rounded-2xl p-8 border border-slate-800 animate-pulse-glow">';
+            html += '<div class="flex flex-col md:flex-row md:items-center justify-between gap-6">';
+            html += '<div class="flex items-start gap-4">';
+            html += '<div class="w-14 h-14 rounded-2xl bg-emerald-500/10 flex items-center justify-center flex-shrink-0"><svg class="w-7 h-7 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg></div>';
+            html += '<div><h1 class="text-2xl font-bold text-white mb-1">' + e(data.requerimiento || 'Proyecto') + '</h1>';
+            html += '<div class="flex flex-wrap items-center gap-3 text-sm"><span class="text-slate-400">' + fecha + '</span><span class="text-slate-600">·</span><span class="text-emerald-400 font-medium">' + totalEtapas + '/10 etapas</span><span class="text-slate-600">·</span><span class="text-slate-500">ID #' + data.id + '</span></div></div></div>';
+            html += '<div class="flex gap-3"><button onclick="exportarMD()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2.5 px-5 rounded-xl transition text-sm shadow-lg">Exportar MD</button><button onclick="window.print()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 font-medium py-2.5 px-5 rounded-xl transition text-sm">Imprimir</button></div></div>';
+            html += '</div></div>';
+
+            html += '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-10">';
+            html += cardStat('KPIs definidos', kpis.length, 'emerald', 1);
+            html += cardStat('Fases planificadas', ruta.length, 'blue', 2);
+            html += cardStat('Entregables', entregables.length, 'purple', 3);
+            html += cardStat('Progreso', porcentaje + '%', 'amber', 4);
+            html += '</div>';
+
+            html += '<div class="mb-10 animate-fade-up stagger-4">';
+            html += '<div class="flex justify-between text-sm mb-2"><span class="text-slate-400">Avance del ciclo SDLC</span><span class="text-emerald-400 font-medium">' + porcentaje + '%</span></div>';
+            html += '<div class="bg-slate-800 rounded-full h-3 overflow-hidden"><div class="bg-gradient-to-r from-emerald-600 to-emerald-400 h-3 rounded-full animate-progress" style="width:' + porcentaje + '%"></div></div>';
+            html += '</div>';
+
+            if (kpis.length > 0) {
+                html += '<div class="mb-10 animate-fade-up">';
+                html += '<h2 class="text-lg font-semibold text-emerald-300 mb-4 flex items-center gap-2"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>KPIs del Proyecto</h2>';
+                html += '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">';
+                kpis.forEach((k, i) => {
+                    html += '<div class="bg-slate-900 rounded-xl p-4 border border-slate-800 hover:border-emerald-600/30 transition animate-fade-up" style="animation-delay:' + (0.1 * (i + 1)) + 's">';
+                    html += '<div class="flex items-start justify-between"><div><span class="text-emerald-400 font-bold text-sm">' + e(k.nombre || '') + '</span><p class="text-slate-500 text-xs mt-1">' + e(k.descripcion || '') + '</p></div>';
+                    html += '<span class="text-2xl font-bold text-white ml-2">' + e(k.meta || '') + '</span></div>';
+                    html += '<div class="flex gap-3 mt-3 text-xs text-slate-500"><span>' + e(k.unidad || '') + '</span><span class="text-slate-600">·</span><span>c/' + e(k.frecuencia || '') + '</span></div>';
+                    html += '</div>';
+                });
+                html += '</div></div>';
+            }
+
+            if (ruta.length > 0) {
+                html += '<div class="mb-10 animate-fade-up">';
+                html += '<h2 class="text-lg font-semibold text-emerald-300 mb-4 flex items-center gap-2"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>Ruta Crítica</h2>';
+                html += '<div class="bg-slate-900 rounded-xl border border-slate-800 overflow-hidden"><div class="flex border-b border-slate-800"><button class="tab-btn px-5 py-3 text-sm font-medium text-emerald-400 border-b-2 border-emerald-400 bg-slate-800/50" onclick="switchTab(\'gantt\')">Diagrama Gantt</button><button class="tab-btn px-5 py-3 text-sm font-medium text-slate-400 hover:text-slate-300" onclick="switchTab(\'flujo\')">Flujo de Dependencias</button></div>';
+                html += '<div id="tab-gantt" class="p-6 overflow-x-auto"><div id="gantt-render"></div></div>';
+                html += '<div id="tab-flujo" class="p-6 overflow-x-auto hidden"><div id="flujo-render"></div></div>';
+                html += '</div></div>';
+
+                html += '<div class="mt-6"><h2 class="text-lg font-semibold text-slate-400 mb-4">Detalle por Fase</h2><div class="space-y-3">';
+                ruta.forEach((f, i) => {
+                    html += '<details class="bg-slate-900 rounded-xl border border-slate-800 hover:border-emerald-600/20 transition animate-slide" style="animation-delay:' + (0.1 * (i + 1)) + 's">';
+                    html += '<summary class="p-4 cursor-pointer flex items-center gap-3"><span class="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400 text-xs font-bold flex-shrink-0">' + (i + 1) + '</span><div><span class="text-white font-medium text-sm">' + e(f.fase || '') + '</span><span class="text-slate-500 text-xs ml-2">' + e(f.duracion_estimada || '') + '</span></div></summary>';
+                    html += '<div class="px-4 pb-4 pl-16 text-sm"><p class="text-slate-400 mb-3">' + e(f.descripcion || '') + '</p>';
+                    const hitos = Array.isArray(f.hitos) ? f.hitos : (f.hitos ? [String(f.hitos)] : []);
+                    const ents = Array.isArray(f.entregables) ? f.entregables : (f.entregables ? [String(f.entregables)] : []);
+                    if (hitos.length) html += '<div class="mb-2"><span class="text-yellow-400 text-xs font-bold">Hitos:</span><ul class="text-slate-500 text-xs mt-1 space-y-1">' + hitos.map(h => '<li>· ' + e(h) + '</li>').join('') + '</ul></div>';
+                    if (ents.length) html += '<div><span class="text-blue-400 text-xs font-bold">Entregables:</span><ul class="text-slate-500 text-xs mt-1 space-y-1">' + ents.map(en => '<li>· ' + e(en) + '</li>').join('') + '</ul></div>';
+                    html += '</div></details>';
+                });
+                html += '</div></div></div>';
+            }
+
+                        const reqs = data.requisitos || [];
+            const wbsD = data.wbs || [];
+            const dictD = data.diccionario || [];
+            if (reqs.length > 0) html += renderRequisitos(reqs);
+            if (wbsD.length > 0) html += renderWBS(wbsD);
+            if (dictD.length > 0) html += renderDiccionario(dictD);
+
+            html += '<div class="mb-10 animate-fade-up"><h2 class="text-lg font-semibold text-emerald-300 mb-4 flex items-center gap-2"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>Entregables</h2>';
+            html += '<div class="space-y-2">';
+            entregables.forEach((et, i) => {
+                const nombre = (et.etapa || '').replace(/_/g, ' ');
+                const contenido = (et.contenido || '').substring(0, 4000);
+                html += '<details class="bg-slate-900 rounded-xl border border-slate-800 hover:border-emerald-600/20 transition animate-slide" style="animation-delay:' + (0.05 * (i + 1)) + 's">';
+                html += '<summary class="p-4 cursor-pointer flex items-center gap-3"><span class="w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center text-xs text-slate-400 font-mono flex-shrink-0">' + (i + 1) + '</span><span class="text-slate-300 font-medium text-sm">' + nombre + '</span><span class="text-slate-600 text-xs ml-auto">' + Math.min(contenido.length, 4000) + ' chars</span></summary>';
+                html += '<div class="px-4 pb-4 pl-14"><pre class="text-xs text-slate-400 whitespace-pre-wrap font-mono leading-relaxed bg-slate-950 rounded-lg p-4 border border-slate-800 max-h-96 overflow-y-auto">' + e(contenido) + (et.contenido && et.contenido.length > 4000 ? '\n\n[...truncado]' : '') + '</pre></div></details>';
+            });
+            html += '</div></div>';
+
+            content.innerHTML = html;
+
+            if (ruta.length > 0) {
+                renderGantt(ruta, document.getElementById('gantt-render'));
+                let _flujoRendered = false;
+                window._renderFlujo = function() {
+                    if (_flujoRendered) return;
+                    _flujoRendered = true;
+                    renderFlujo(ruta, document.getElementById('flujo-render'));
+                };
+            }
+
+            window._exportData = data;
+        }
+        function cardStat(titulo, valor, color, stagger) {
+            let icn = '';
+            if (color === 'emerald') icn = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>';
+            else if (color === 'blue') icn = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>';
+            else if (color === 'purple') icn = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>';
+            else icn = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>';
+            const c = color === 'emerald' ? 'emerald' : color === 'blue' ? 'blue' : color === 'purple' ? 'purple' : 'amber';
+            const bg = 'bg-' + c + '-500/10';
+            const ic = 'text-' + c + '-400';
+            return '<div class="bg-slate-900 rounded-xl p-5 border border-slate-800 animate-fade-up stagger-' + stagger + '"><div class="flex items-center justify-between"><span class="text-slate-400 text-xs font-medium uppercase tracking-wider">' + titulo + '</span><div class="w-8 h-8 rounded-lg ' + bg + ' flex items-center justify-center"><svg class="w-4 h-4 ' + ic + '" fill="none" stroke="currentColor" viewBox="0 0 24 24">' + icn + '</svg></div></div><div class="mt-3 text-3xl font-bold text-white">' + valor + '</div></div>';
+        }
+
+
+        function switchTab(tab) {
+            document.getElementById('tab-gantt').classList.toggle('hidden', tab !== 'gantt');
+            document.getElementById('tab-flujo').classList.toggle('hidden', tab !== 'flujo');
+            document.querySelectorAll('.tab-btn').forEach(b => {
+                const isActive = (tab === 'gantt' && b.textContent.includes('Gantt')) || (tab === 'flujo' && b.textContent.includes('Flujo'));
+                b.className = isActive ? 'tab-btn px-5 py-3 text-sm font-medium text-emerald-400 border-b-2 border-emerald-400 bg-slate-800/50' : 'tab-btn px-5 py-3 text-sm font-medium text-slate-400 hover:text-slate-300';
+            });
+            if (tab === 'flujo' && window._renderFlujo) window._renderFlujo();
+        }
+
+        function renderGantt(ruta, el) {
+            const colores = ['#059669','#2563eb','#7c3aed','#db2777','#d97706','#0891b2','#4f46e5','#059669','#2563eb','#7c3aed'];
+            let totalDur = 0;
+            const fases = ruta.map(f => {
+                const m = (f.duracion_estimada || '').match(/(\d+)/);
+                const dur = m ? parseInt(m[1]) : 2;
+                totalDur += dur;
+                return { nombre: (f.fase || '').substring(0, 35), dur: dur };
+            });
+            const maxDur = Math.max(totalDur, 1);
+            const numMarcas = Math.min(8, Math.ceil(maxDur / 2));
+            const paso = Math.max(1, Math.ceil(maxDur / numMarcas));
+
+            let html = '<div class="gantt-scale-row"><div class="gantt-scale-label"></div><div class="gantt-scale">';
+            for (let m = 0; m <= maxDur; m += paso) html += '<span>S ' + m + '</span>';
+            html += '</div></div>';
+
+            html += '<div class="gantt-wrap"><div class="gantt-grid">';
+            for (let m = 0; m <= maxDur; m += paso) {
+                html += '<div class="gantt-grid-line" style="left:' + (m / maxDur * 100) + '%"></div>';
+            }
+            html += '</div>';
+
+            let offset = 0;
+            fases.forEach((f, i) => {
+                const left = offset / maxDur * 100;
+                const w = Math.max(3, f.dur / maxDur * 100);
+                html += '<div class="gantt-row"><span class="gantt-label" title="' + e(f.nombre) + '">' + (i+1) + '. ' + e(f.nombre) + '</span><div class="gantt-track"><div class="gantt-bar" style="left:' + left + '%;width:' + w + '%;background:' + colores[i%10] + '">' + f.dur + ' sem</div></div></div>';
+                offset += f.dur;
+            });
+            html += '</div>';
+            el.innerHTML = html;
+        }
+
+function renderFlujo(ruta, el) {
+            let html = '<div class="timeline">';
+            ruta.forEach((f, i) => {
+                html += '<div class="tl-node"><div class="tl-card">';
+                html += '<div class="flex items-start justify-between mb-2"><span class="text-white font-semibold text-sm">' + e(f.fase || ('Fase ' + (i+1))) + '</span><span class="text-slate-500 text-xs bg-slate-800/50 px-2 py-0.5 rounded-full">Fase ' + (i+1) + ' de ' + ruta.length + '</span></div>';
+                html += '<p class="text-slate-400 text-xs leading-relaxed mb-3">' + e(f.descripcion || '') + '</p>';
+                html += '<div class="flex flex-wrap gap-2 text-xs"><span class="text-slate-400 flex items-center gap-1"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>' + e(f.duracion_estimada || 'N/D') + '</span>';
+                const hitos = Array.isArray(f.hitos) ? f.hitos : (f.hitos ? [String(f.hitos)] : []);
+                const ents = Array.isArray(f.entregables) ? f.entregables : (f.entregables ? [String(f.entregables)] : []);
+                if (hitos.length) html += '<span class="text-amber-400 flex items-center gap-1"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>' + hitos.length + ' hitos</span>';
+                if (ents.length) html += '<span class="text-blue-400 flex items-center gap-1"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>' + ents.length + ' entregables</span>';
+                html += '</div></div></div>';
+            });
+            html += '</div>';
+            el.innerHTML = html;
+        }
+
+        function renderRequisitos(reqs) {
+            let html = '<div class="mb-10 animate-fade-up"><h2 class="text-lg font-semibold text-blue-400 mb-4 flex items-center gap-2"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>Historias de Usuario</h2><div class="grid grid-cols-1 md:grid-cols-2 gap-3">';
+            reqs.forEach((r, i) => {
+                const nombre = r.nombre || r.titulo || r.historia || ('Historia ' + (i+1));
+                const desc = r.descripcion || '';
+                const actor = r.actor || r.como || '';
+                const accion = r.accion || r.quiero || '';
+                const beneficio = r.beneficio || r.para || '';
+                const criterios = r.criterios_aceptacion || r.criterios || [];
+                const criteriosArr = Array.isArray(criterios) ? criterios : (criterios ? [String(criterios)] : []);
+                html += '<div class="req-card animate-slide" style="animation-delay:' + (0.05*(i+1)) + 's">';
+                html += '<div class="flex items-start justify-between mb-2"><span class="text-blue-400 font-semibold text-sm">' + e(nombre) + '</span><span class="req-badge bg-blue-500/10 text-blue-400">' + (i+1) + '/' + reqs.length + '</span></div>';
+                if (actor || accion || beneficio) html += '<p class="text-slate-300 text-xs mb-2 leading-relaxed"><span class="text-blue-300">Como</span> ' + e(actor) + ' <span class="text-blue-300">quiero</span> ' + e(accion) + ' <span class="text-blue-300">para</span> ' + e(beneficio) + '</p>';
+                if (desc) html += '<p class="text-slate-500 text-xs mb-2">' + e(desc) + '</p>';
+                if (criteriosArr.length) html += '<div class="mt-2"><span class="text-slate-500 text-xs font-bold">Criterios:</span><ul class="text-slate-500 text-xs mt-1 space-y-0.5">' + criteriosArr.map(c => '<li class="flex items-start gap-1"><span class="text-green-500">✓</span>' + e(c) + '</li>').join('') + '</ul></div>';
+                html += '</div>';
+            });
+            html += '</div></div>';
+            return html;
+        }
+
+        function renderWBS(wbsData) {
+            if (!el || !wbsData.length) return;
+            const colores = ['#059669','#2563eb','#7c3aed','#db2777','#d97706'];
+            function renderNodo(nodo, nivel) {
+                if (!nodo || !nodo.nombre) return '';
+                const hijos = nodo.hijos || [];
+                const color = colores[nivel % 5];
+                const duracion = nodo.duracion ? (' <span class="text-slate-600 text-xs ml-2">' + e(nodo.duracion) + '</span>') : '';
+                if (hijos.length === 0) {
+                    return '<div class="wbs-node"><div class="flex items-center gap-2 p-1.5"><span class="wbs-dot" style="background:' + color + '"></span><span class="text-xs text-slate-400">' + e(nodo.nombre) + duracion + '</span></div></div>';
+                }
+                let h = '<details class="wbs-node" open><summary><span class="wbs-dot" style="background:' + color + '"></span><span>' + e(nodo.nombre) + duracion + '</span></summary><div class="wbs-children">';
+                hijos.forEach(child => h += renderNodo(child, nivel + 1));
+                h += '</div></details>';
+                return h;
+            }
+            let html = '<div class="mb-10 animate-fade-up"><h2 class="text-lg font-semibold text-amber-400 mb-4 flex items-center gap-2"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>WBS (Work Breakdown Structure)</h2><div class="bg-slate-900 rounded-xl border border-slate-800 p-6">';
+            wbsData.forEach(root => html += renderNodo(root, 0));
+            html += '</div></div>';
+            return html;
+        }
+
+        function renderDiccionario(terminos) {
+            if (!el || !terminos.length) return;
+            let html = '<div class="mb-10 animate-fade-up"><h2 class="text-lg font-semibold text-purple-400 mb-4 flex items-center gap-2"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>Diccionario del Proyecto</h2><div class="bg-slate-900 rounded-xl border border-slate-800 overflow-hidden"><table class="dict-table"><thead><tr><th>Término</th><th>Categoría</th></tr></thead><tbody>';
+            const cats = [...new Set(terminos.map(t => t.categoria || 'General'))];
+            terminos.forEach((t, i) => {
+                html += '<tr class="animate-slide" style="animation-delay:' + (0.03*(i+1)) + 's"><td class="text-slate-200">' + e(t.termino || '') + '</td><td><span class="req-badge bg-purple-500/10 text-purple-400">' + e(t.categoria || 'General') + '</span></td></tr>';
+            });
+            html += '</tbody></table></div></div>';
+            return html;
+        }
+
+        function exportarMD() {
+            const data = window._exportData;
+            if (!data) return;
+            let md = '# ' + (data.requerimiento || 'Proyecto') + '\n\n**Generado:** ' + (data.creado_en ? new Date(data.creado_en).toLocaleString() : '') + '\n**Etapas:** ' + (data.etapas_completadas || 0) + '\n\n';
+            (data.kpis || []).forEach(k => md += '- **' + (k.nombre || '') + '**: ' + (k.descripcion || '') + ' → ' + (k.meta || '') + ' ' + (k.unidad || '') + '\n');
+            md += '\n## Ruta de Acción\n\n';
+            (data.ruta_accion || []).forEach(f => { md += '### ' + (f.fase || '') + ' (' + (f.duracion_estimada || '') + ')\n' + (f.descripcion || '') + '\n\n'; });
+            md += '## Entregables\n\n';
+            (data.entregables || []).forEach((e, i) => md += '### ' + (i + 1) + '. ' + ((e.etapa || '').replace(/_/g, ' ')) + '\n```\n' + ((e.contenido || '').substring(0, 5000)) + '\n```\n\n');
+            const b = new Blob([md], {type: 'text/markdown'});
+            const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'proyecto_' + data.id + '.md'; a.click();
+        }
+    </script>
+</body>
+</html>

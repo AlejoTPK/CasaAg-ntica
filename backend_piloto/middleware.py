@@ -1,0 +1,17 @@
+"""Middleware de request ID para trazabilidad."""
+
+import uuid
+
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
+from starlette.responses import Response
+
+
+class RequestIDMiddleware(BaseHTTPMiddleware):
+    """Asigna un ID único a cada request para trazabilidad end-to-end."""
+
+    async def dispatch(self, request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
+        request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
+        response: Response = await call_next(request)
+        response.headers["X-Request-ID"] = request_id
+        return response

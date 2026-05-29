@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Piloto Comercial — Gestión de Ventas</title>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen" x-data="appComercial()" x-init="init()">
+    <div class="max-w-6xl mx-auto p-6">
+        <header class="mb-8 flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-900">Piloto Comercial</h1>
+                <p class="text-slate-500">Gestión de Clientes, Productos y Ventas</p>
+            </div>
+            <a href="/" class="text-emerald-600 hover:text-emerald-700 text-sm font-medium">← Panel de Orquestación</a>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white rounded-lg shadow p-6 border border-slate-200">
+                <h3 class="text-sm font-medium text-slate-500 uppercase tracking-wider">Clientes</h3>
+                <p class="text-3xl font-bold text-slate-900 mt-2" x-text="metricas.clientes">0</p>
+            </div>
+            <div class="bg-white rounded-lg shadow p-6 border border-slate-200">
+                <h3 class="text-sm font-medium text-slate-500 uppercase tracking-wider">Productos</h3>
+                <p class="text-3xl font-bold text-slate-900 mt-2" x-text="metricas.productos">0</p>
+            </div>
+            <div class="bg-white rounded-lg shadow p-6 border border-slate-200">
+                <h3 class="text-sm font-medium text-slate-500 uppercase tracking-wider">Ventas</h3>
+                <p class="text-3xl font-bold text-slate-900 mt-2" x-text="metricas.ventas">0</p>
+            </div>
+            <div class="bg-white rounded-lg shadow p-6 border border-slate-200">
+                <h3 class="text-sm font-medium text-slate-500 uppercase tracking-wider">Pendientes</h3>
+                <p class="text-3xl font-bold text-amber-600 mt-2" x-text="metricas.ventas_pendientes">0</p>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow border border-slate-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 flex justify-between items-center">
+                <h2 class="text-lg font-semibold text-slate-900">Últimas Ventas</h2>
+                <button @click="cargarVentas()" class="text-sm text-emerald-600 hover:text-emerald-700 font-medium">↻ Actualizar</button>
+            </div>
+            <div class="overflow-x-auto">
+                <template x-if="cargando">
+                    <div class="p-8 text-center text-slate-400">Cargando...</div>
+                </template>
+                <template x-if="!cargando && ventas.length === 0">
+                    <div class="p-8 text-center text-slate-400">No hay ventas registradas.</div>
+                </template>
+                <table x-show="!cargando && ventas.length > 0" class="min-w-full text-sm">
+                    <thead class="bg-slate-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left font-medium text-slate-500">Código</th>
+                            <th class="px-6 py-3 text-left font-medium text-slate-500">Cliente</th>
+                            <th class="px-6 py-3 text-left font-medium text-slate-500">Producto</th>
+                            <th class="px-6 py-3 text-right font-medium text-slate-500">Total</th>
+                            <th class="px-6 py-3 text-left font-medium text-slate-500">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200">
+                        <template x-for="v in ventas" :key="v.id">
+                            <tr>
+                                <td class="px-6 py-4 font-mono text-slate-900" x-text="v.codigo"></td>
+                                <td class="px-6 py-4 text-slate-900" x-text="v.cliente_nombre"></td>
+                                <td class="px-6 py-4 text-slate-900" x-text="v.producto_nombre"></td>
+                                <td class="px-6 py-4 text-right font-medium text-slate-900" x-text="'$' + Number(v.total).toFixed(2)"></td>
+                                <td class="px-6 py-4">
+                                    <span
+                                        :class="v.estado === 'completada' ? 'bg-emerald-100 text-emerald-800' : (v.estado === 'pendiente' ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800')"
+                                        class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium capitalize"
+                                        x-text="v.estado"
+                                    ></span>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="mt-8 text-center text-slate-400 text-sm">
+            Generado por agentes cognitivos — Casa de Software Agéntica
+        </div>
+    </div>
+
+    <script>
+        function appComercial() {
+            return {
+                cargando: true,
+                metricas: { clientes: 0, productos: 0, ventas: 0, ventas_pendientes: 0 },
+                ventas: [],
+                async init() {
+                    await this.cargarMetricas();
+                    await this.cargarVentas();
+                },
+                async cargarMetricas() {
+                    try {
+                        const resp = await fetch('/api/dashboard/');
+                        this.metricas = await resp.json();
+                    } catch (e) {
+                        console.error('Error cargando métricas:', e);
+                    }
+                },
+                async cargarVentas() {
+                    this.cargando = true;
+                    try {
+                        const resp = await fetch('/api/ventas/enriquecidas/');
+                        this.ventas = await resp.json();
+                    } catch (e) {
+                        console.error('Error cargando ventas:', e);
+                    } finally {
+                        this.cargando = false;
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+</html>
